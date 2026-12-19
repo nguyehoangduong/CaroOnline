@@ -1,0 +1,15 @@
+{
+  "name": "caro-private-rooms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private online rooms for Caro",
+  "scripts": {
+    "start": "node backend/server.js"
+  },
+  "dependencies": {
+    "emailjs": "^6.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

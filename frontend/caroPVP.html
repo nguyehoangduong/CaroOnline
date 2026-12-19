@@ -1,0 +1,1539 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eaf1eb">
+  <title>Caro | Player vs player</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #eaf1eb;
+      --paper-deep: #dce7df;
+      --ink: #17353a;
+      --muted: #617779;
+      --board: #173c42;
+      --tile: #f5f7ef;
+      --tile-hover: #fffef8;
+      --coral: #e76c58;
+      --blue: #4c88a1;
+      --lime: #c4d878;
+      --line: rgba(23, 53, 58, 0.14);
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: "Trebuchet MS", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(rgba(23, 53, 58, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23, 53, 58, 0.035) 1px, transparent 1px);
+      background-size: 28px 28px;
+      font-family: var(--sans);
+    }
+
+    button { font: inherit; }
+
+    .app-shell {
+      width: min(1120px, calc(100% - 48px));
+      min-height: 100vh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      min-height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .brand-link { color: inherit; text-decoration: none; }
+    .brand-link:focus-visible { outline: 3px solid var(--blue); outline-offset: 5px; border-radius: 3px; }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px 3px 10px 3px;
+      color: var(--paper);
+      background: var(--ink);
+      font: 700 19px var(--sans);
+    }
+
+    .match-tag, .eyebrow {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(270px, 0.78fr) minmax(390px, 1.22fr);
+      align-items: center;
+      gap: clamp(42px, 8vw, 104px);
+      padding: 48px 0 60px;
+    }
+
+    .game-info { max-width: 350px; }
+
+    h1 {
+      max-width: 360px;
+      margin: 13px 0 12px;
+      font: 700 54px/0.98 var(--serif);
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .turn-panel {
+      min-height: 66px;
+      margin: 30px 0 21px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .turn-dot {
+      width: 12px;
+      height: 12px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--coral);
+      box-shadow: 0 0 0 4px rgba(231, 108, 88, 0.14);
+    }
+
+    .turn-dot.bot { background: var(--blue); box-shadow: 0 0 0 4px rgba(76, 136, 161, 0.16); }
+    .turn-dot.done { background: var(--lime); box-shadow: 0 0 0 4px rgba(196, 216, 120, 0.2); }
+
+    .turn-copy { min-width: 0; }
+    .turn-label { font-size: 15px; font-weight: 700; }
+    .turn-detail { margin-top: 3px; color: var(--muted); font-size: 12px; }
+
+    .players {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .player {
+      min-height: 76px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.32);
+      transition: border-color 160ms ease, background 160ms ease;
+    }
+
+    .player.active { border-color: rgba(23, 53, 58, 0.25); background: rgba(255, 255, 255, 0.75); }
+
+    .player-mark {
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      color: white;
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .player-mark.human { background: var(--coral); }
+    .player-mark.bot { background: var(--blue); }
+    .player-name { font-size: 13px; font-weight: 700; }
+    .player-score { margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .player-clock { margin-top: 5px; color: var(--muted); font: 700 16px/1.2 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+    .player-clock.running { color: var(--ink); }
+
+    .actions {
+      margin-top: 22px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .new-game {
+      min-height: 44px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 5px;
+      color: white;
+      background: var(--ink);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background 150ms ease, transform 150ms ease;
+    }
+
+    .new-game:hover { background: #28545a; transform: translateY(-1px); }
+    .new-game:focus-visible, .cell:focus-visible, .text-button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+    .text-button {
+      padding: 9px 3px;
+      border: 0;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .board-wrap { width: min(100%, 520px); justify-self: end; }
+
+    .board-heading {
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+    }
+
+    .board {
+      width: 100%;
+      aspect-ratio: 1;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      background: var(--board);
+      box-shadow: 0 20px 45px rgba(23, 60, 66, 0.18), 0 5px 12px rgba(23, 60, 66, 0.08);
+    }
+
+    .cell {
+      min-width: 0;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 5px;
+      color: #738785;
+      background: var(--tile);
+      cursor: pointer;
+      font-size: clamp(15px, 2vw, 20px);
+      font-weight: 700;
+      transition: background 140ms ease, transform 140ms ease;
+    }
+
+    .cell:not(:disabled):hover { background: var(--tile-hover); transform: scale(1.025); }
+    .cell:disabled { cursor: default; }
+
+    .mark {
+      width: 48%;
+      height: 48%;
+      display: block;
+      animation: mark-in 180ms cubic-bezier(.2, .8, .3, 1.3) both;
+    }
+
+    .mark.x { position: relative; }
+    .mark.x::before, .mark.x::after {
+      width: 100%;
+      height: 12%;
+      position: absolute;
+      top: 44%;
+      left: 0;
+      border-radius: 4px;
+      background: var(--coral);
+      content: "";
+    }
+    .mark.x::before { transform: rotate(45deg); }
+    .mark.x::after { transform: rotate(-45deg); }
+
+    .mark.o {
+      border: clamp(4px, 0.8vw, 7px) solid var(--blue);
+      border-radius: 50%;
+    }
+
+    .cell.winning { background: #e5edc9; }
+    .board-note { margin: 12px 2px 0; color: var(--muted); font-size: 12px; }
+
+    footer {
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    @keyframes mark-in {
+      from { opacity: 0; transform: scale(0.65); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @media (max-width: 760px) {
+      .app-shell { width: min(520px, calc(100% - 32px)); }
+      .topbar { min-height: 66px; }
+      main { grid-template-columns: 1fr; gap: 28px; padding: 32px 0; }
+      .board-wrap { grid-row: 1; }
+      .game-info { grid-row: 2; }
+      .game-info { max-width: none; }
+      h1 { max-width: 300px; font-size: 46px; }
+      .turn-panel { margin: 20px 0 14px; }
+      .board-wrap { width: min(100%, 480px); justify-self: center; }
+      .board { gap: 6px; padding: 8px; }
+      footer { margin-top: 4px; }
+    }
+
+    @media (max-width: 380px) {
+      .app-shell { width: calc(100% - 24px); }
+      .match-tag { font-size: 9px; letter-spacing: 1px; }
+      .player { padding: 9px; gap: 7px; }
+      .player-mark { width: 30px; height: 30px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+
+    .app-shell { width: min(1380px, calc(100% - 40px)); }
+    main { display: block; padding: 30px 0 40px; }
+    .game-info {
+      max-width: none;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(250px, 0.9fr) minmax(270px, 1.1fr) auto;
+      align-items: center;
+      gap: 20px;
+    }
+    h1 { max-width: none; margin: 8px 0 6px; font-size: 38px; }
+    .subtitle { font-size: 13px; }
+    .turn-panel { margin: 0; }
+    .turn-dot.player-two { background: var(--blue); box-shadow: 0 0 0 4px rgba(76, 136, 161, 0.16); }
+    .players { gap: 8px; }
+    .player { min-height: 62px; padding: 8px; gap: 8px; }
+    .player-mark { width: 30px; height: 30px; }
+    .actions { margin: 0; gap: 10px; }
+    .new-game { white-space: nowrap; }
+    .board-wrap { width: 100%; }
+    .board-heading { gap: 16px; flex-wrap: wrap; }
+    .board-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .zoom-button, .center-button {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--ink);
+      background: rgba(255,255,255,.65);
+      cursor: pointer;
+      font-size: 19px;
+    }
+    .zoom-button:hover, .center-button:hover { background: white; }
+    .zoom-level { width: 110px; accent-color: var(--ink); }
+    .zoom-value { min-width: 38px; color: var(--muted); text-align: right; }
+    .center-button { width: auto; padding: 0 10px; font-size: 12px; font-weight: 700; }
+    .board-viewport {
+      width: 100%;
+      height: min(68vh, 760px);
+      min-height: 360px;
+      overflow: auto;
+      border: 1px solid rgba(23, 53, 58, .2);
+      border-radius: 8px;
+      background: var(--paper-deep);
+      scrollbar-color: #718a86 #dce7df;
+      overscroll-behavior: contain;
+    }
+    canvas.board {
+      width: auto;
+      height: auto;
+      max-width: none;
+      aspect-ratio: auto;
+      padding: 0;
+      display: block;
+      border: 0;
+      border-radius: 0;
+      background: var(--paper-deep);
+      box-shadow: none;
+      cursor: crosshair;
+      touch-action: manipulation;
+    }
+    canvas.board:focus-visible { outline: 3px solid var(--coral); outline-offset: -3px; }
+    .board-note { display: flex; justify-content: space-between; gap: 12px; }
+    .coordinate-readout { color: var(--ink); font-weight: 700; white-space: nowrap; }
+    [hidden] { display: none !important; }
+    .auth-screen, .lobby-screen { width: min(560px, 100%); grid-column: 1 / -1; justify-self: center; }
+    .auth-screen h1, .lobby-screen h1 { margin: 10px 0; font-size: 38px; }
+    .auth-copy { max-width: 480px; margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .auth-switch { width: min(320px, 100%); margin-bottom: 18px; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border: 1px solid var(--line); border-radius: 6px; }
+    .auth-tab { min-height: 38px; border: 0; border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer; font-size: 12px; font-weight: 700; }
+    .auth-tab[aria-pressed="true"] { color: white; background: var(--ink); }
+    .auth-form { width: min(420px, 100%); display: grid; gap: 12px; }
+    .auth-form-link { justify-self: start; }
+    .password-change-screen { width: min(560px, 100%); grid-column: 1 / -1; justify-self: center; }
+    .password-change-screen h1 { margin: 10px 0; font-size: 38px; }
+    .form-field { display: grid; gap: 5px; color: var(--ink); font-size: 12px; font-weight: 700; }
+    .form-field input { width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: rgba(255, 255, 255, .75); font: 14px var(--sans); }
+    .form-field input:focus { outline: 3px solid rgba(76, 136, 161, .3); border-color: var(--blue); }
+    .auth-message, .room-message { min-height: 20px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+    .local-play { margin-top: 22px; padding-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid var(--line); }
+    .local-play-copy { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .local-play-copy strong { display: block; color: var(--ink); }
+    .account-bar { margin: 18px 0; padding: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .account-name { font-weight: 700; }
+    .account-id { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .account-id strong { color: var(--ink); font-size: 14px; letter-spacing: 1px; }
+    .lobby-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    .lobby-actions h2 { margin: 0 0 10px; font: 700 19px var(--serif); }
+    .join-form { display: grid; gap: 9px; }
+    .room-panel { margin-top: 18px; padding: 15px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, .45); }
+    .room-code { display: block; margin-top: 6px; font-size: 21px; font-weight: 700; letter-spacing: 2px; }
+    .account-bar .text-button { flex: 0 0 auto; }
+    .action:disabled, .new-game:disabled { opacity: .45; cursor: not-allowed; }
+    .switch-prompt { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+    .switch-response { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+    .history-panel { width: min(900px, 100%); margin: 24px auto 0; padding: 18px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255, 255, 255, .45); }
+    .history-heading { margin: 0; font: 700 21px var(--serif); }
+    .history-stats { margin: 8px 0 14px; color: var(--muted); font-size: 12px; }
+    .history-table-wrap { overflow-x: auto; }
+    .history-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    .history-table th, .history-table td { padding: 9px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+    .history-table th { color: var(--muted); font-size: 10px; letter-spacing: .8px; text-transform: uppercase; }
+    .history-empty { margin: 0; color: var(--muted); font-size: 12px; }
+    .takeover-overlay {
+      position: fixed;
+      z-index: 10;
+      inset: 0;
+      padding: 20px;
+      display: grid;
+      place-items: center;
+      background: rgba(23, 53, 58, .55);
+    }
+    .takeover-dialog {
+      width: min(440px, 100%);
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .2);
+    }
+    .takeover-dialog h2 { margin: 8px 0; font: 700 26px var(--serif); }
+    .takeover-dialog p { color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .takeover-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .takeover-actions button:disabled { opacity: .5; cursor: wait; }
+
+    @media (max-width: 980px) {
+      .game-info { grid-template-columns: 1fr 1fr; }
+      .actions { justify-content: flex-start; }
+    }
+
+    @media (max-width: 600px) {
+      .app-shell { width: calc(100% - 24px); }
+      .match-tag { font-size: 9px; letter-spacing: .8px; }
+      main { padding: 22px 0 30px; }
+      .game-info { grid-template-columns: 1fr; gap: 12px; }
+      h1 { font-size: 34px; }
+      .turn-panel { min-height: 58px; }
+      .players { grid-template-columns: 1fr 1fr; }
+      .actions { margin-top: 2px; }
+      .board-viewport { height: 62vh; min-height: 320px; }
+      .board-tools { width: 100%; justify-content: flex-start; }
+      .zoom-level { flex: 1; }
+      .board-note { font-size: 11px; }
+      .lobby-actions { grid-template-columns: 1fr; gap: 20px; }
+      .auth-screen h1, .lobby-screen h1 { font-size: 32px; }
+      .account-bar { align-items: flex-start; }
+      .local-play { align-items: flex-start; }
+      footer { gap: 10px; font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand brand-link" href="index.html" aria-label="Caro main menu"><span class="brand-mark" aria-hidden="true">C</span><span>Caro</span></a>
+      <div class="match-tag">Caro · Player vs player</div>
+    </header>
+
+    <main>
+      <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
+        <div class="eyebrow">Private Caro rooms</div>
+        <h1 id="auth-title">Play with a friend.</h1>
+        <p class="auth-copy">Sign in or create an account to host a private room. Share the room code with your friend to invite them.</p>
+        <div class="auth-switch" id="auth-switch" role="group" aria-label="Account action">
+          <button class="auth-tab" type="button" data-auth-mode="login" aria-pressed="true">Sign in</button>
+          <button class="auth-tab" type="button" data-auth-mode="signup" aria-pressed="false">Create account</button>
+        </div>
+        <form id="login-form" class="auth-form">
+          <label class="form-field">Email address<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+          <label class="form-field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="new-game" type="submit">Sign in</button>
+        </form>
+        <form id="signup-form" class="auth-form" hidden>
+          <label class="form-field">Email address<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+          <label class="form-field">Password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+          <label class="form-field">Confirm password<input name="confirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+          <button class="new-game" type="submit">Create account</button>
+        </form>
+        <form id="forgot-password-form" class="auth-form" hidden>
+          <label class="form-field">Email address<input id="reset-email" name="email" type="email" maxlength="254" autocomplete="email" required></label>
+          <button class="new-game" type="submit">Send temporary password</button>
+          <button class="text-button auth-form-link" id="back-to-signin" type="button">Back to sign in</button>
+        </form>
+        <button class="text-button auth-form-link" id="forgot-password" type="button">Forgot password?</button>
+        <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+        <div class="local-play">
+          <div class="local-play-copy"><strong>Same device </strong>Two players, no account needed.</div>
+          <button class="new-game" id="play-locally" type="button">Play locally</button>
+        </div>
+      </section>
+
+      <section id="password-change-screen" class="password-change-screen" aria-labelledby="password-change-title" hidden>
+        <div class="eyebrow">Temporary password sign-in</div>
+        <h1 id="password-change-title">Choose a new password.</h1>
+        <p class="auth-copy">Your temporary password has been used. Set a new password to continue to your account.</p>
+        <form id="password-change-form" class="auth-form">
+          <label class="form-field">New password<input name="newPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+          <label class="form-field">Confirm new password<input name="confirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+          <button class="new-game" type="submit">Change password</button>
+          <button class="text-button auth-form-link" id="cancel-password-change" type="button">Sign out</button>
+        </form>
+        <p id="password-change-message" class="auth-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="lobby-screen" class="lobby-screen" aria-labelledby="lobby-title" hidden>
+        <div class="eyebrow">Private room</div>
+        <h1 id="lobby-title">Invite a friend.</h1>
+        <p class="auth-copy">Create a room and share its room code, or enter a friend's code to join their room.</p>
+        <div class="account-bar">
+          <div><div class="account-name" id="account-name"></div><div class="account-id">Your player ID: <strong id="account-id"></strong></div></div>
+          <button class="text-button" id="logout" type="button">Sign out</button>
+        </div>
+        <div class="lobby-actions" id="lobby-actions">
+          <div><h2>Host a room</h2><button class="new-game" id="create-room" type="button">Create private room</button></div>
+          <form id="join-room-form" class="join-form">
+            <h2>Join a room</h2>
+            <label class="form-field">Room code<input id="invite-id" name="inviteId" autocomplete="off" autocapitalize="off" spellcheck="false" pattern="[A-Za-z0-9]{9}" minlength="9" maxlength="9" required></label>
+            <button class="new-game" type="submit">Join room</button>
+          </form>
+        </div>
+        <div class="local-play">
+          <div class="local-play-copy"><strong>Same device </strong>Play together without a private room.</div>
+          <button class="new-game" id="play-locally-lobby" type="button">Play locally</button>
+        </div>
+        <section id="room-panel" class="room-panel" aria-live="polite" hidden>
+          <div id="room-status">Waiting for a friend to join.</div>
+          <div>Room code:<strong class="room-code" id="room-code"></strong></div>
+          <button class="text-button" id="copy-room-code" type="button">Copy room code</button>
+          <p id="room-message" class="room-message"></p>
+          <button class="text-button" id="leave-room" type="button">Leave room</button>
+        </section>
+        <p id="lobby-message" class="auth-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="game-info" aria-labelledby="game-title" hidden>
+        <div>
+          <div class="eyebrow">100 × 100 · Two players</div>
+          <h1 id="game-title">Five on the line.</h1>
+          <p class="subtitle">A win needs five consecutive stones. Each player has 30 minutes on their clock.</p>
+        </div>
+
+        <div class="turn-panel" role="status" aria-live="polite">
+          <span class="turn-dot" id="turn-dot" aria-hidden="true"></span>
+          <div class="turn-copy">
+            <div class="turn-label" id="turn-label">Player X to move</div>
+            <div class="turn-detail" id="turn-detail">Place a stone on an open intersection.</div>
+          </div>
+        </div>
+
+        <div class="players" aria-label="Match score">
+          <div class="player active" id="player-one">
+            <span class="player-mark human" aria-hidden="true">X</span>
+            <div><div class="player-name" id="x-player-name">Player X</div><div class="player-score"><span id="x-score">0</span> wins</div><div class="player-clock" id="x-clock">30:00</div></div>
+          </div>
+          <div class="player" id="player-two">
+            <span class="player-mark bot" aria-hidden="true">O</span>
+            <div><div class="player-name" id="o-player-name">Player O</div><div class="player-score"><span id="o-score">0</span> wins</div><div class="player-clock" id="o-clock">30:00</div></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="new-game" id="new-game" type="button">New game</button>
+          <button class="new-game" id="offer-switch" type="button" hidden>Offer to switch X and O</button>
+          <button class="text-button" id="reset-score" type="button">Leave room</button>
+          <span class="switch-prompt" id="switch-prompt" role="status" aria-live="polite" hidden></span>
+          <span class="switch-response" id="switch-response" hidden>
+            <button class="new-game" id="accept-switch" type="button">Accept switch</button>
+            <button class="text-button" id="decline-switch" type="button">Decline</button>
+          </span>
+        </div>
+      </section>
+
+      <section class="board-wrap" aria-label="Game board" hidden>
+        <div class="board-heading">
+          <span>100 × 100 board</span>
+          <div class="board-tools">
+            <button class="zoom-button" id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            <input class="zoom-level" id="zoom-level" type="range" min="14" max="28" step="2" value="22" aria-label="Board zoom">
+            <button class="zoom-button" id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <span class="zoom-value" id="zoom-value">22 px</span>
+            <button class="center-button" id="center-board" type="button">Center</button>
+            <span id="move-count">0 / 10000 moves</span>
+          </div>
+        </div>
+        <div class="board-viewport" id="board-viewport">
+          <canvas class="board" id="board" tabindex="0" role="application" aria-label="100 by 100 Caro board. Use arrow keys to move and Enter to place a stone."></canvas>
+        </div>
+        <p class="board-note"><span>Five contiguous stones win. An opponent stone interrupts the line.</span><span class="coordinate-readout" id="coordinate-readout">Row 50 · Column 50</span></p>
+      </section>
+
+      <section class="history-panel" id="history-panel" aria-labelledby="history-title" hidden>
+        <h2 class="history-heading" id="history-title">Match history</h2>
+        <p class="history-stats" id="history-stats">Loading scoreboard...</p>
+        <div class="history-table-wrap" id="history-table-wrap">
+          <p class="history-empty" id="history-empty">No online matches recorded yet.</p>
+        </div>
+      </section>
+    </main>
+
+    <div class="takeover-overlay" id="takeover-overlay" hidden>
+      <section class="takeover-dialog" role="dialog" aria-modal="true" aria-labelledby="takeover-title">
+        <div class="eyebrow">Match in progress</div>
+        <h2 id="takeover-title">Continue this match?</h2>
+        <p>You signed in on this device while a PvP match was active. Continuing resumes the match. If you decline, you resign and the other player wins.</p>
+        <p id="takeover-message" class="auth-message" role="status" aria-live="polite"></p>
+        <div class="takeover-actions">
+          <button class="new-game" id="continue-match" type="button">Continue match</button>
+          <button class="text-button" id="resign-match" type="button">Decline and resign</button>
+        </div>
+      </section>
+    </div>
+
+    <footer><span>CARO · 01</span><span>100 × 100 · FIVE IN A ROW</span></footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    const SIZE = 100;
+    const WIN_LENGTH = 5;
+    const EMPTY = 0;
+    const PLAYER_X = 1;
+    const PLAYER_O = 2;
+    const LABEL_MARGIN = 36;
+    const DIRECTIONS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    const board = new Uint8Array(SIZE * SIZE);
+    const canvas = document.getElementById("board");
+    const context = canvas.getContext("2d");
+    const viewport = document.getElementById("board-viewport");
+    const zoomSlider = document.getElementById("zoom-level");
+    const turnLabel = document.getElementById("turn-label");
+    const turnDetail = document.getElementById("turn-detail");
+    const turnDot = document.getElementById("turn-dot");
+    const coordinateReadout = document.getElementById("coordinate-readout");
+    const moveCount = document.getElementById("move-count");
+    const authScreen = document.getElementById("auth-screen");
+    const lobbyScreen = document.getElementById("lobby-screen");
+    const loginForm = document.getElementById("login-form");
+    const signupForm = document.getElementById("signup-form");
+    const authMessage = document.getElementById("auth-message");
+    const authModeButtons = [...document.querySelectorAll(".auth-tab")];
+    const gameInfo = document.querySelector(".game-info");
+    const boardWrap = document.querySelector(".board-wrap");
+    const sessionStorageKey = "caro-session";
+    const apiBaseUrl = (window.CARO_API_BASE_URL || "").replace(/\/+$/, "");
+    const winningCells = new Set();
+    const scores = { [PLAYER_X]: 0, [PLAYER_O]: 0, draws: 0 };
+
+    let currentPlayer = PLAYER_X;
+    let cellSize = Number(zoomSlider.value);
+    let moveTotal = 0;
+    let gameOver = false;
+    let cursorRow = 49;
+    let cursorCol = 49;
+    let lastMove = -1;
+    let sessionToken = localStorage.getItem(sessionStorageKey);
+    let currentAccount = null;
+    let activeRoom = null;
+    let localMode = false;
+    let roomPollTimer = null;
+    let sessionMonitorTimer = null;
+    let clockDisplayTimer = null;
+    let clockSyncAt = 0;
+    let pollInProgress = false;
+    let sessionCheckInProgress = false;
+    let movePending = false;
+    let lastHistoryLoadedMatchId = null;
+
+    function boardIndex(row, col) {
+      return row * SIZE + col;
+    }
+
+    async function requestApi(path, method = "GET", body = null) {
+      const headers = {};
+      if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
+      if (body !== null) headers["Content-Type"] = "application/json";
+      const response = await fetch(`${apiBaseUrl}${path}`, {
+        method,
+        headers,
+        body: body === null ? undefined : JSON.stringify(body)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(result.error || "Request failed.");
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    }
+
+    function showAuth(message = "") {
+      localMode = false;
+      activeRoom = null;
+      clockSyncAt = 0;
+      updateClockDisplay();
+      document.getElementById("takeover-overlay").hidden = true;
+      document.getElementById("history-panel").hidden = true;
+      document.getElementById("password-change-screen").hidden = true;
+      authScreen.hidden = false;
+      lobbyScreen.hidden = true;
+      document.getElementById("auth-switch").hidden = false;
+      loginForm.hidden = false;
+      signupForm.hidden = true;
+      document.getElementById("forgot-password-form").hidden = true;
+      document.getElementById("forgot-password").hidden = false;
+      gameInfo.hidden = true;
+      boardWrap.hidden = true;
+      authMessage.textContent = message;
+    }
+
+    function showPasswordChange() {
+      localMode = false;
+      authScreen.hidden = true;
+      lobbyScreen.hidden = true;
+      gameInfo.hidden = true;
+      boardWrap.hidden = true;
+      document.getElementById("history-panel").hidden = true;
+      document.getElementById("takeover-overlay").hidden = true;
+      document.getElementById("password-change-screen").hidden = false;
+      document.getElementById("password-change-message").textContent = "";
+    }
+
+    function showLobby(account, message = "") {
+      localMode = false;
+      currentAccount = account;
+      activeRoom = null;
+      clockSyncAt = 0;
+      updateClockDisplay();
+      document.getElementById("takeover-overlay").hidden = true;
+      document.getElementById("password-change-screen").hidden = true;
+      document.getElementById("history-panel").hidden = false;
+      document.getElementById("account-name").textContent = account.email;
+      document.getElementById("account-id").textContent = account.id;
+      authScreen.hidden = true;
+      lobbyScreen.hidden = false;
+      gameInfo.hidden = true;
+      boardWrap.hidden = true;
+      document.getElementById("room-panel").hidden = true;
+      document.getElementById("lobby-actions").hidden = false;
+      document.getElementById("lobby-message").textContent = message;
+      loadMatchHistory();
+    }
+
+    function selectAuthMode(mode) {
+      const signingUp = mode === "signup";
+      loginForm.hidden = signingUp;
+      signupForm.hidden = !signingUp;
+      document.getElementById("forgot-password-form").hidden = true;
+      document.getElementById("forgot-password").hidden = false;
+      document.getElementById("auth-switch").hidden = false;
+      authModeButtons.forEach((button) => button.setAttribute("aria-pressed", button.dataset.authMode === mode));
+      authMessage.textContent = "";
+    }
+
+    async function restoreSession() {
+      if (!sessionToken) {
+        showAuth();
+        return;
+      }
+      try {
+        const result = await requestApi("/api/me");
+        if (result.mustChangePassword) {
+          showPasswordChange();
+        } else {
+          showLobby(result.account);
+          startRoomPolling();
+        }
+      } catch (error) {
+        endSession(error.status === 401 ? error.message : "Could not restore your session. Please try signing in again.");
+      }
+    }
+
+    function endSession(message) {
+      if (roomPollTimer) clearInterval(roomPollTimer);
+      if (sessionMonitorTimer) clearInterval(sessionMonitorTimer);
+      if (clockDisplayTimer) clearInterval(clockDisplayTimer);
+      roomPollTimer = null;
+      sessionMonitorTimer = null;
+      clockDisplayTimer = null;
+      if (localStorage.getItem(sessionStorageKey) === sessionToken) {
+        localStorage.removeItem(sessionStorageKey);
+      }
+      sessionToken = null;
+      currentAccount = null;
+      activeRoom = null;
+      showAuth(message);
+    }
+
+    function showRoom(room) {
+      localMode = false;
+      activeRoom = room;
+      clockSyncAt = Date.now();
+      board.set(room.board);
+      currentPlayer = room.turn === "O" ? PLAYER_O : PLAYER_X;
+      moveTotal = room.moveCount;
+      gameOver = room.status === "finished";
+      lastMove = Number.isInteger(room.lastMove) ? room.lastMove : -1;
+      winningCells.clear();
+      room.winningCells.forEach((index) => winningCells.add(index));
+      document.getElementById("x-player-name").textContent = `${room.players.X.displayName} · X`;
+      document.getElementById("o-player-name").textContent = room.players.O ? `${room.players.O.displayName} · O` : "Waiting · O";
+      document.getElementById("x-score").textContent = room.scores?.X || 0;
+      document.getElementById("o-score").textContent = room.scores?.O || 0;
+      document.getElementById("room-code").textContent = room.id;
+
+      const waiting = room.status === "waiting";
+      const switchOffer = room.switchOffer;
+      document.getElementById("history-panel").hidden = false;
+      document.getElementById("takeover-overlay").hidden = !room.takeoverRequired;
+      authScreen.hidden = true;
+      lobbyScreen.hidden = !waiting;
+      gameInfo.hidden = waiting;
+      boardWrap.hidden = waiting;
+      document.getElementById("lobby-actions").hidden = true;
+      document.getElementById("room-panel").hidden = !waiting;
+      document.getElementById("new-game").disabled = !room.canStartNewGame || waiting || room.takeoverPending;
+      const offerSwitchButton = document.getElementById("offer-switch");
+      const switchPrompt = document.getElementById("switch-prompt");
+      const switchResponse = document.getElementById("switch-response");
+      offerSwitchButton.hidden = waiting || Boolean(switchOffer) || room.takeoverPending;
+      switchPrompt.hidden = !switchOffer || room.takeoverPending;
+      switchResponse.hidden = !switchOffer || switchOffer.isMine || room.takeoverPending;
+      if (switchOffer) {
+        switchPrompt.textContent = switchOffer.isMine
+          ? "Waiting for the other player to respond to your switch offer."
+          : `The other player offers to switch sides. You are currently ${room.myMark}.`;
+      }
+
+      if (waiting) {
+        document.getElementById("room-status").textContent = "Waiting for a friend to join your room.";
+        document.getElementById("room-message").textContent = "Share this nine-digit ID. The match starts when your friend joins.";
+        return;
+      }
+
+      if (room.status === "finished") {
+        if (room.matchId && lastHistoryLoadedMatchId !== room.matchId) {
+          lastHistoryLoadedMatchId = room.matchId;
+          loadMatchHistory();
+        }
+        if (room.winner) {
+          const winnerName = room.players[room.winner].displayName;
+          if (room.finishReason === "resignation") {
+            updateStatus(room.winner === room.myMark ? "You win by resignation!" : `You resigned. ${winnerName} wins.`, "The account declined to continue the match.", true);
+          } else if (room.finishReason === "timeout") {
+            updateStatus(room.winner === room.myMark ? "You win on time!" : `Your time ran out. ${winnerName} wins.`, "A player's 30-minute clock reached zero.", true);
+          } else {
+            updateStatus(room.winner === room.myMark ? "You win!" : `${winnerName} wins`, "Five consecutive stones.", true);
+          }
+        } else {
+          updateStatus("Draw", "The board is full.", true);
+        }
+      } else if (room.takeoverPending) {
+        updateStatus("Match paused", "Your opponent signed in on another device and must choose whether to continue or resign.");
+        document.getElementById("player-one").classList.remove("active");
+        document.getElementById("player-two").classList.remove("active");
+      } else {
+        const isMyTurn = room.turn === room.myMark;
+        const turnName = room.players[room.turn]?.displayName || `Player ${room.turn}`;
+        updateStatus(isMyTurn ? "Your move" : `${turnName}'s move`, isMyTurn ? "Place a stone on an open intersection." : `Waiting for ${turnName}.`);
+      }
+      updateClockDisplay();
+      drawBoard();
+    }
+
+    function formatClock(milliseconds) {
+      const totalSeconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function updateClockDisplay() {
+      const room = activeRoom;
+      const isRunning = room?.status === "playing" && !room.takeoverPending;
+      const elapsed = isRunning ? Date.now() - clockSyncAt : 0;
+      const runningMark = isRunning ? room.turn : null;
+      for (const mark of ["X", "O"]) {
+        const clock = document.getElementById(mark === "X" ? "x-clock" : "o-clock");
+        const remaining = room?.clocks?.[mark];
+        clock.textContent = Number.isFinite(remaining) ? formatClock(remaining - (runningMark === mark ? elapsed : 0)) : "No clock";
+        clock.classList.toggle("running", runningMark === mark);
+      }
+    }
+
+    function showRoomLobby(message = "") {
+      activeRoom = null;
+      clockSyncAt = 0;
+      updateClockDisplay();
+      document.getElementById("takeover-overlay").hidden = true;
+      document.getElementById("history-panel").hidden = false;
+      authScreen.hidden = true;
+      lobbyScreen.hidden = false;
+      gameInfo.hidden = true;
+      boardWrap.hidden = true;
+      document.getElementById("room-panel").hidden = true;
+      document.getElementById("lobby-actions").hidden = false;
+      document.getElementById("lobby-message").textContent = message;
+      loadMatchHistory();
+    }
+
+    async function loadMatchHistory() {
+      if (!sessionToken) return;
+      const panel = document.getElementById("history-panel");
+      const statsElement = document.getElementById("history-stats");
+      const tableWrap = document.getElementById("history-table-wrap");
+      try {
+        const result = await requestApi("/api/history");
+        statsElement.textContent = `Scoreboard: ${result.stats.wins} wins · ${result.stats.losses} losses · ${result.stats.draws} draws`;
+        tableWrap.replaceChildren();
+        if (result.matches.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "history-empty";
+          empty.textContent = "No online matches recorded yet.";
+          tableWrap.append(empty);
+          return;
+        }
+
+        const table = document.createElement("table");
+        table.className = "history-table";
+        const head = table.createTHead().insertRow();
+        for (const label of ["Date", "Opponent", "Score", "Result"]) {
+          const cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = label;
+          head.append(cell);
+        }
+        const body = table.createTBody();
+        for (const match of result.matches) {
+          const row = body.insertRow();
+          const date = new Date(match.playedAt);
+          row.insertCell().textContent = Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
+          row.insertCell().textContent = match.opponent.email || match.opponent.id;
+          row.insertCell().textContent = match.score;
+          row.insertCell().textContent = match.result === "win" ? "Win" : match.result === "loss" ? "Loss" : "Draw";
+        }
+        tableWrap.append(table);
+      } catch (error) {
+        statsElement.textContent = error.message || "Could not load match history.";
+      }
+    }
+
+    async function pollRoom() {
+      if (!sessionToken || pollInProgress) return;
+      pollInProgress = true;
+      try {
+        const result = await requestApi("/api/room");
+        if (result.room) showRoom(result.room);
+        else if (activeRoom) showRoomLobby("The room is no longer active.");
+      } catch (error) {
+        if (error.status === 401) {
+          endSession(error.message);
+        }
+      } finally {
+        pollInProgress = false;
+      }
+    }
+
+    function startRoomPolling() {
+      if (roomPollTimer) clearInterval(roomPollTimer);
+      pollRoom();
+      roomPollTimer = setInterval(pollRoom, 900);
+      if (sessionMonitorTimer) clearInterval(sessionMonitorTimer);
+      sessionMonitorTimer = setInterval(monitorSession, 900);
+      if (clockDisplayTimer) clearInterval(clockDisplayTimer);
+      clockDisplayTimer = setInterval(updateClockDisplay, 250);
+    }
+
+    async function monitorSession() {
+      if (!sessionToken || sessionCheckInProgress) return;
+      sessionCheckInProgress = true;
+      try {
+        await requestApi("/api/me");
+      } catch (error) {
+        if (error.status === 401) endSession(error.message);
+      } finally {
+        sessionCheckInProgress = false;
+      }
+    }
+
+    function updateStatus(label, detail, finished = false) {
+      turnLabel.textContent = label;
+      turnDetail.textContent = detail;
+      turnDot.className = `turn-dot${currentPlayer === PLAYER_O && !finished ? " player-two" : finished ? " done" : ""}`;
+      document.getElementById("player-one").classList.toggle("active", !finished && currentPlayer === PLAYER_X);
+      document.getElementById("player-two").classList.toggle("active", !finished && currentPlayer === PLAYER_O);
+    }
+
+    function drawBoard() {
+      const dpr = window.devicePixelRatio || 1;
+      const size = LABEL_MARGIN + SIZE * cellSize;
+      canvas.width = Math.round(size * dpr);
+      canvas.height = Math.round(size * dpr);
+      canvas.style.width = `${size}px`;
+      canvas.style.height = `${size}px`;
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      context.fillStyle = "#dce7df";
+      context.fillRect(0, 0, size, size);
+      context.fillStyle = "#f5f7ef";
+      context.fillRect(LABEL_MARGIN, LABEL_MARGIN, SIZE * cellSize, SIZE * cellSize);
+
+      for (const index of winningCells) {
+        const row = Math.floor(index / SIZE);
+        const col = index % SIZE;
+        context.fillStyle = "#e5edc9";
+        context.fillRect(LABEL_MARGIN + col * cellSize + 1, LABEL_MARGIN + row * cellSize + 1, cellSize - 2, cellSize - 2);
+      }
+
+      context.strokeStyle = "rgba(23, 53, 58, 0.22)";
+      context.lineWidth = 1;
+      for (let index = 0; index <= SIZE; index += 1) {
+        const point = LABEL_MARGIN + index * cellSize;
+        context.beginPath();
+        context.moveTo(point, LABEL_MARGIN);
+        context.lineTo(point, LABEL_MARGIN + SIZE * cellSize);
+        context.stroke();
+        context.beginPath();
+        context.moveTo(LABEL_MARGIN, point);
+        context.lineTo(LABEL_MARGIN + SIZE * cellSize, point);
+        context.stroke();
+
+        if (index < SIZE && index % 10 === 0) {
+          const labelPoint = LABEL_MARGIN + (index + 0.5) * cellSize;
+          context.fillStyle = "#617779";
+          context.font = "10px Trebuchet MS, sans-serif";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(String(index + 1), labelPoint, LABEL_MARGIN / 2);
+          context.fillText(String(index + 1), LABEL_MARGIN / 2, labelPoint);
+        }
+      }
+
+      for (let index = 0; index < board.length; index += 1) {
+        if (board[index] === EMPTY) continue;
+        const row = Math.floor(index / SIZE);
+        const col = index % SIZE;
+        const x = LABEL_MARGIN + (col + 0.5) * cellSize;
+        const y = LABEL_MARGIN + (row + 0.5) * cellSize;
+        context.strokeStyle = board[index] === PLAYER_X ? "#e76c58" : "#4c88a1";
+        context.lineWidth = Math.max(2, cellSize * 0.12);
+        context.lineCap = "round";
+        if (board[index] === PLAYER_X) {
+          const radius = cellSize * 0.27;
+          context.beginPath();
+          context.moveTo(x - radius, y - radius);
+          context.lineTo(x + radius, y + radius);
+          context.moveTo(x + radius, y - radius);
+          context.lineTo(x - radius, y + radius);
+          context.stroke();
+        } else {
+          context.beginPath();
+          context.arc(x, y, cellSize * 0.29, 0, Math.PI * 2);
+          context.stroke();
+        }
+      }
+
+      if (lastMove >= 0) {
+        const row = Math.floor(lastMove / SIZE);
+        const col = lastMove % SIZE;
+        context.beginPath();
+        context.arc(LABEL_MARGIN + (col + 0.5) * cellSize, LABEL_MARGIN + (row + 0.5) * cellSize, cellSize * 0.4, 0, Math.PI * 2);
+        context.strokeStyle = "rgba(23, 53, 58, 0.45)";
+        context.lineWidth = 1;
+        context.stroke();
+      }
+
+      moveCount.textContent = `${moveTotal.toLocaleString()} / 10,000 moves`;
+      document.getElementById("x-score").textContent = activeRoom?.scores?.X ?? scores[PLAYER_X];
+      document.getElementById("o-score").textContent = activeRoom?.scores?.O ?? scores[PLAYER_O];
+    }
+
+    function findWinningRun(index, player) {
+      const row = Math.floor(index / SIZE);
+      const col = index % SIZE;
+      for (const [rowStep, colStep] of DIRECTIONS) {
+        const negativeRun = [];
+        let negativeRow = row - rowStep;
+        let negativeCol = col - colStep;
+        while (negativeRow >= 0 && negativeRow < SIZE && negativeCol >= 0 && negativeCol < SIZE && board[boardIndex(negativeRow, negativeCol)] === player) {
+          negativeRun.push(boardIndex(negativeRow, negativeCol));
+          negativeRow -= rowStep;
+          negativeCol -= colStep;
+        }
+
+        const positiveRun = [];
+        let positiveRow = row + rowStep;
+        let positiveCol = col + colStep;
+        while (positiveRow >= 0 && positiveRow < SIZE && positiveCol >= 0 && positiveCol < SIZE && board[boardIndex(positiveRow, positiveCol)] === player) {
+          positiveRun.push(boardIndex(positiveRow, positiveCol));
+          positiveRow += rowStep;
+          positiveCol += colStep;
+        }
+
+        const run = [...negativeRun.reverse(), index, ...positiveRun];
+        const negativeBlocked = negativeRow >= 0 && negativeRow < SIZE && negativeCol >= 0 && negativeCol < SIZE && board[boardIndex(negativeRow, negativeCol)] !== EMPTY;
+        const positiveBlocked = positiveRow >= 0 && positiveRow < SIZE && positiveCol >= 0 && positiveCol < SIZE && board[boardIndex(positiveRow, positiveCol)] !== EMPTY;
+        if (run.length >= WIN_LENGTH && !(negativeBlocked && positiveBlocked)) return run;
+      }
+      return null;
+    }
+
+    function startLocalGame() {
+      if (activeRoom && sessionToken) requestApi("/api/room/leave", "POST", {}).catch(() => {});
+      if (roomPollTimer) clearInterval(roomPollTimer);
+      roomPollTimer = null;
+      activeRoom = null;
+      localMode = true;
+      clockSyncAt = 0;
+      board.fill(EMPTY);
+      winningCells.clear();
+      currentPlayer = PLAYER_X;
+      moveTotal = 0;
+      gameOver = false;
+      lastMove = -1;
+      cursorRow = 49;
+      cursorCol = 49;
+      document.getElementById("x-player-name").textContent = "Player X";
+      document.getElementById("o-player-name").textContent = "Player O";
+      document.getElementById("reset-score").textContent = "Exit local game";
+      document.getElementById("new-game").disabled = false;
+      document.getElementById("offer-switch").hidden = true;
+      document.getElementById("switch-prompt").hidden = true;
+      document.getElementById("switch-response").hidden = true;
+      document.getElementById("history-panel").hidden = true;
+      updateClockDisplay();
+      authScreen.hidden = true;
+      lobbyScreen.hidden = true;
+      gameInfo.hidden = false;
+      boardWrap.hidden = false;
+      coordinateReadout.textContent = "Row 50 · Column 50";
+      updateStatus("Player X to move", "Pass the device after each move.");
+      drawBoard();
+      centerBoard();
+    }
+
+    function newLocalGame() {
+      board.fill(EMPTY);
+      winningCells.clear();
+      currentPlayer = PLAYER_X;
+      moveTotal = 0;
+      gameOver = false;
+      lastMove = -1;
+      coordinateReadout.textContent = "Row 50 · Column 50";
+      updateStatus("Player X to move", "Pass the device after each move.");
+      drawBoard();
+      centerBoard();
+    }
+
+    function playLocalAt(row, col) {
+      if (gameOver || row < 0 || row >= SIZE || col < 0 || col >= SIZE) return;
+      const index = boardIndex(row, col);
+      if (board[index] !== EMPTY) {
+        updateStatus("Intersection occupied", `Row ${row + 1} · Column ${col + 1} is already taken.`);
+        return;
+      }
+
+      board[index] = currentPlayer;
+      moveTotal += 1;
+      lastMove = index;
+      cursorRow = row;
+      cursorCol = col;
+      coordinateReadout.textContent = `Row ${row + 1} · Column ${col + 1}`;
+      const line = findWinningRun(index, currentPlayer);
+      if (line) {
+        winningCells.clear();
+        line.forEach((cell) => winningCells.add(cell));
+        gameOver = true;
+        scores[currentPlayer] += 1;
+        updateStatus(`Player ${currentPlayer === PLAYER_X ? "X" : "O"} wins!`, "Five consecutive stones.", true);
+      } else if (moveTotal === SIZE * SIZE) {
+        gameOver = true;
+        scores.draws += 1;
+        updateStatus("Draw", "The board is full.", true);
+      } else {
+        currentPlayer = currentPlayer === PLAYER_X ? PLAYER_O : PLAYER_X;
+        updateStatus(`Player ${currentPlayer === PLAYER_X ? "X" : "O"} to move`, "Pass the device after each move.");
+      }
+      drawBoard();
+    }
+
+    async function playAt(row, col) {
+      if (localMode) {
+        playLocalAt(row, col);
+        return;
+      }
+      if (!activeRoom || activeRoom.status !== "playing" || activeRoom.takeoverPending || gameOver || movePending || row < 0 || row >= SIZE || col < 0 || col >= SIZE) return;
+      const index = boardIndex(row, col);
+      if (board[index] !== EMPTY) {
+        updateStatus("Intersection occupied", `Row ${row + 1} · Column ${col + 1} is already taken.`);
+        return;
+      }
+
+      if (activeRoom.myMark !== (currentPlayer === PLAYER_X ? "X" : "O")) {
+        updateStatus("Wait for your turn", "The other player is placing a stone.");
+        return;
+      }
+
+      movePending = true;
+      coordinateReadout.textContent = `Row ${row + 1} · Column ${col + 1}`;
+      try {
+        const result = await requestApi("/api/room/move", "POST", { row, col });
+        showRoom(result.room);
+      } catch (error) {
+        updateStatus(error.message, "The board is being refreshed.");
+        await pollRoom();
+      } finally {
+        movePending = false;
+      }
+    }
+
+    function moveCursor(rowDelta, colDelta) {
+      cursorRow = Math.max(0, Math.min(SIZE - 1, cursorRow + rowDelta));
+      cursorCol = Math.max(0, Math.min(SIZE - 1, cursorCol + colDelta));
+      coordinateReadout.textContent = `Row ${cursorRow + 1} · Column ${cursorCol + 1}`;
+      drawBoard();
+      const x = LABEL_MARGIN + (cursorCol + 0.5) * cellSize;
+      const y = LABEL_MARGIN + (cursorRow + 0.5) * cellSize;
+      if (x < viewport.scrollLeft) viewport.scrollLeft = x - cellSize;
+      if (x > viewport.scrollLeft + viewport.clientWidth) viewport.scrollLeft = x - viewport.clientWidth + cellSize;
+      if (y < viewport.scrollTop) viewport.scrollTop = y - cellSize;
+      if (y > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = y - viewport.clientHeight + cellSize;
+    }
+
+    function centerBoard() {
+      viewport.scrollLeft = LABEL_MARGIN + (cursorCol + 0.5) * cellSize - viewport.clientWidth / 2;
+      viewport.scrollTop = LABEL_MARGIN + (cursorRow + 0.5) * cellSize - viewport.clientHeight / 2;
+    }
+
+    function changeZoom(nextSize) {
+      const centerRow = (viewport.scrollTop + viewport.clientHeight / 2 - LABEL_MARGIN) / cellSize;
+      const centerCol = (viewport.scrollLeft + viewport.clientWidth / 2 - LABEL_MARGIN) / cellSize;
+      cellSize = Math.max(14, Math.min(28, nextSize));
+      zoomSlider.value = cellSize;
+      document.getElementById("zoom-value").textContent = `${cellSize} px`;
+      drawBoard();
+      viewport.scrollTop = LABEL_MARGIN + centerRow * cellSize - viewport.clientHeight / 2;
+      viewport.scrollLeft = LABEL_MARGIN + centerCol * cellSize - viewport.clientWidth / 2;
+    }
+
+    canvas.addEventListener("click", (event) => {
+      const bounds = canvas.getBoundingClientRect();
+      const col = Math.floor((event.clientX - bounds.left - LABEL_MARGIN) / cellSize);
+      const row = Math.floor((event.clientY - bounds.top - LABEL_MARGIN) / cellSize);
+      playAt(row, col);
+    });
+
+    canvas.addEventListener("keydown", (event) => {
+      const moves = {
+        ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]
+      };
+      if (moves[event.key]) {
+        event.preventDefault();
+        moveCursor(...moves[event.key]);
+      } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        playAt(cursorRow, cursorCol);
+      }
+    });
+
+    document.getElementById("create-room").addEventListener("click", async () => {
+      const button = document.getElementById("create-room");
+      button.disabled = true;
+      document.getElementById("lobby-message").textContent = "Creating your room...";
+      try {
+        const result = await requestApi("/api/room/create", "POST", {});
+        showRoom(result.room);
+      } catch (error) {
+        document.getElementById("lobby-message").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("join-room-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const inviteId = document.getElementById("invite-id").value.trim();
+      document.getElementById("lobby-message").textContent = "Joining room...";
+      try {
+        const result = await requestApi("/api/room/join", "POST", { inviteId });
+        document.getElementById("join-room-form").reset();
+        showRoom(result.room);
+      } catch (error) {
+        document.getElementById("lobby-message").textContent = error.message;
+      }
+    });
+
+    document.getElementById("play-locally").addEventListener("click", startLocalGame);
+    document.getElementById("play-locally-lobby").addEventListener("click", startLocalGame);
+
+    document.getElementById("offer-switch").addEventListener("click", async () => {
+      try {
+        const result = await requestApi("/api/room/switch-offer", "POST", {});
+        showRoom(result.room);
+      } catch (error) {
+        updateStatus(error.message, "The switch offer could not be sent.");
+      }
+    });
+
+    async function respondToSwitch(accept) {
+      try {
+        const result = await requestApi("/api/room/switch-response", "POST", { accept });
+        showRoom(result.room);
+      } catch (error) {
+        updateStatus(error.message, "The room is being refreshed.");
+        await pollRoom();
+      }
+    }
+
+    document.getElementById("accept-switch").addEventListener("click", () => respondToSwitch(true));
+    document.getElementById("decline-switch").addEventListener("click", () => respondToSwitch(false));
+
+    async function respondToTakeover(shouldContinue) {
+      const buttons = [document.getElementById("continue-match"), document.getElementById("resign-match")];
+      buttons.forEach((button) => { button.disabled = true; });
+      document.getElementById("takeover-message").textContent = "Updating match...";
+      try {
+        const result = await requestApi("/api/room/takeover", "POST", { continue: shouldContinue });
+        showRoom(result.room);
+      } catch (error) {
+        document.getElementById("takeover-message").textContent = error.message;
+        await pollRoom();
+      } finally {
+        buttons.forEach((button) => { button.disabled = false; });
+      }
+    }
+
+    document.getElementById("continue-match").addEventListener("click", () => respondToTakeover(true));
+    document.getElementById("resign-match").addEventListener("click", () => respondToTakeover(false));
+
+    document.getElementById("new-game").addEventListener("click", async () => {
+      if (localMode) {
+        newLocalGame();
+        return;
+      }
+      try {
+        const result = await requestApi("/api/room/new", "POST", {});
+        showRoom(result.room);
+        loadMatchHistory();
+      } catch (error) {
+        updateStatus(error.message, "Only the room host can start a new game.");
+      }
+    });
+
+    document.getElementById("reset-score").addEventListener("click", async () => {
+      if (localMode) {
+        localMode = false;
+        showAuth("Local game ended.");
+        return;
+      }
+      try {
+        await requestApi("/api/room/leave", "POST", {});
+        showRoomLobby("You left the room.");
+      } catch (error) {
+        document.getElementById("lobby-message").textContent = error.message;
+      }
+    });
+
+    document.getElementById("leave-room").addEventListener("click", async () => {
+      try {
+        await requestApi("/api/room/leave", "POST", {});
+        showRoomLobby("You left the room.");
+      } catch (error) {
+        document.getElementById("room-message").textContent = error.message;
+      }
+    });
+
+    document.getElementById("zoom-out").addEventListener("click", () => changeZoom(cellSize - 2));
+    document.getElementById("zoom-in").addEventListener("click", () => changeZoom(cellSize + 2));
+    document.getElementById("center-board").addEventListener("click", centerBoard);
+    zoomSlider.addEventListener("input", () => changeZoom(Number(zoomSlider.value)));
+
+    authModeButtons.forEach((button) => button.addEventListener("click", () => selectAuthMode(button.dataset.authMode)));
+    document.getElementById("forgot-password").addEventListener("click", () => {
+      const email = loginForm.elements.email.value.trim();
+      document.getElementById("reset-email").value = email;
+      loginForm.hidden = true;
+      signupForm.hidden = true;
+      document.getElementById("auth-switch").hidden = true;
+      document.getElementById("forgot-password").hidden = true;
+      document.getElementById("forgot-password-form").hidden = false;
+      authMessage.textContent = "";
+      if (email) document.getElementById("reset-email").focus();
+    });
+
+    document.getElementById("back-to-signin").addEventListener("click", () => selectAuthMode("login"));
+
+    document.getElementById("forgot-password-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget);
+      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      authMessage.textContent = "Sending request...";
+      try {
+        const result = await requestApi("/api/password/forgot", "POST", { email: fields.get("email") });
+        authMessage.textContent = result.message;
+      } catch (error) {
+        authMessage.textContent = error.message;
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    loginForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fields = new FormData(loginForm);
+      authMessage.textContent = "Signing in...";
+      try {
+        const result = await requestApi("/api/login", "POST", { email: fields.get("email"), password: fields.get("password") });
+        sessionToken = result.token;
+        localStorage.setItem(sessionStorageKey, sessionToken);
+        if (result.mustChangePassword) {
+          showPasswordChange();
+        } else {
+          showLobby(result.account, "Signed in. Create a room or enter a friend's ID.");
+          startRoomPolling();
+        }
+        loginForm.reset();
+      } catch (error) {
+        authMessage.textContent = error.message;
+      }
+    });
+
+    document.getElementById("password-change-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const fields = new FormData(form);
+      const message = document.getElementById("password-change-message");
+      if (fields.get("newPassword") !== fields.get("confirmPassword")) {
+        message.textContent = "Passwords do not match.";
+        return;
+      }
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      message.textContent = "Changing password...";
+      try {
+        const result = await requestApi("/api/password/change", "POST", {
+          newPassword: fields.get("newPassword"),
+          confirmPassword: fields.get("confirmPassword")
+        });
+        form.reset();
+        showLobby(result.account, "Password changed. You can now use your account.");
+        startRoomPolling();
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    document.getElementById("cancel-password-change").addEventListener("click", async () => {
+      try {
+        await requestApi("/api/logout", "POST", {});
+      } catch (error) {
+        if (error.status !== 401) {
+          document.getElementById("password-change-message").textContent = error.message;
+          return;
+        }
+      }
+      endSession("You have signed out.");
+    });
+
+    signupForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fields = new FormData(signupForm);
+      authMessage.textContent = "Creating account...";
+      if (fields.get("password") !== fields.get("confirmPassword")) {
+        authMessage.textContent = "Passwords do not match.";
+        return;
+      }
+      try {
+        const result = await requestApi("/api/signup", "POST", { email: fields.get("email"), password: fields.get("password"), confirmPassword: fields.get("confirmPassword") });
+        sessionToken = result.token;
+        localStorage.setItem(sessionStorageKey, sessionToken);
+        showLobby(result.account, `Account created. Save your player ID: ${result.account.id}`);
+        startRoomPolling();
+        signupForm.reset();
+      } catch (error) {
+        authMessage.textContent = error.message;
+      }
+    });
+
+    document.getElementById("logout").addEventListener("click", async () => {
+      try {
+        await requestApi("/api/room/leave", "POST", {});
+        await requestApi("/api/logout", "POST", {});
+      } catch {
+        // Clear this browser's session even if the server has already restarted.
+      }
+      endSession("You have signed out.");
+    });
+
+    document.getElementById("copy-room-code").addEventListener("click", async () => {
+      if (!activeRoom) return;
+      try {
+        await navigator.clipboard.writeText(activeRoom.id);
+        document.getElementById("room-message").textContent = "Room code copied.";
+      } catch {
+        document.getElementById("room-message").textContent = `Share room code ${activeRoom.id} with your friend.`;
+      }
+    });
+
+    updateStatus("Player X to move", "Place a stone on an open intersection.");
+    drawBoard();
+    requestAnimationFrame(centerBoard);
+    restoreSession();
+  </script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eaf1eb">
+  <title>Caro | Choose a match</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #eaf1eb;
+      --paper-dark: #dce7df;
+      --ink: #17353a;
+      --muted: #617779;
+      --coral: #e76c58;
+      --blue: #4c88a1;
+      --line: rgba(23, 53, 58, .16);
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: "Trebuchet MS", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image: linear-gradient(rgba(23, 53, 58, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(23, 53, 58, .035) 1px, transparent 1px);
+      background-size: 28px 28px;
+      font-family: var(--sans);
+    }
+
+    .shell { width: min(1100px, calc(100% - 40px)); min-height: 100vh; margin: auto; display: flex; flex-direction: column; }
+    header { min-height: 78px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 10px; font: 700 21px var(--serif); }
+    .brand-link { color: inherit; text-decoration: none; }
+    .brand-link:focus-visible { outline: 3px solid var(--blue); outline-offset: 5px; border-radius: 3px; }
+    .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px 3px; color: var(--paper); background: var(--ink); font: 700 17px var(--sans); }
+    .season { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; }
+    main { flex: 1; display: grid; grid-template-columns: minmax(240px, .8fr) minmax(420px, 1.2fr); align-items: center; gap: clamp(48px, 9vw, 120px); padding: 50px 0 64px; }
+    .eyebrow { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+    h1 { max-width: 360px; margin: 12px 0 14px; font: 700 60px/.94 var(--serif); }
+    .intro { max-width: 300px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.65; }
+    .matches { border-top: 1px solid var(--line); }
+    .mode-link { min-height: 150px; display: grid; grid-template-columns: 1fr 112px 24px; align-items: center; gap: 20px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+    .mode-copy { padding: 20px 0; }
+    .mode-number { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
+    .mode-title { margin-top: 6px; font: 700 30px var(--serif); }
+    .mode-detail { margin-top: 5px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .mode-arrow { color: var(--ink); font-size: 22px; text-align: right; transition: transform 150ms ease; }
+    .mode-link:hover .mode-arrow { transform: translateX(4px); }
+    .mini-board { width: 104px; aspect-ratio: 1; padding: 7px; display: grid; gap: 4px; border-radius: 6px; background: var(--ink); }
+    .mini-board.pve { grid-template-columns: repeat(3, 1fr); }
+    .mini-board.pvp { grid-template-columns: repeat(4, 1fr); }
+    .mini-cell { position: relative; display: grid; place-items: center; border-radius: 2px; background: #f5f7ef; }
+    .mini-cell.x::before, .mini-cell.x::after { width: 65%; height: 8%; position: absolute; border-radius: 3px; background: var(--coral); content: ""; }
+    .mini-cell.x::before { transform: rotate(45deg); }
+    .mini-cell.x::after { transform: rotate(-45deg); }
+    .mini-cell.o::before { width: 58%; height: 58%; border: 2px solid var(--blue); border-radius: 50%; content: ""; }
+    footer { min-height: 48px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+
+    @media (max-width: 760px) {
+      .shell { width: min(540px, calc(100% - 28px)); }
+      header { min-height: 64px; }
+      main { grid-template-columns: 1fr; gap: 34px; padding: 34px 0 42px; }
+      h1 { font-size: 48px; }
+      .mode-link { min-height: 128px; grid-template-columns: 1fr 84px 18px; gap: 12px; }
+      .mode-title { font-size: 25px; }
+      .mini-board { width: 82px; gap: 3px; padding: 6px; }
+    }
+
+    @media (max-width: 380px) {
+      .shell { width: calc(100% - 24px); }
+      .season { font-size: 9px; letter-spacing: .8px; }
+      .mode-link { grid-template-columns: 1fr 70px 16px; gap: 9px; }
+      .mini-board { width: 68px; }
+      .mode-detail { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <a class="brand brand-link" href="index.html" aria-label="Caro main menu"><span class="brand-mark" aria-hidden="true">C</span><span>Caro</span></a>
+      <div class="season">Choose your match</div>
+    </header>
+
+    <main>
+      <section aria-labelledby="title">
+        <div class="eyebrow">One board. One line.</div>
+        <h1 id="title">How do you want to play?</h1>
+        <p class="intro">Choose your mode and get five in a row. Your next match starts here.</p>
+      </section>
+
+      <nav class="matches" aria-label="Game modes">
+        <a class="mode-link" href="caroPVE.html">
+          <div class="mode-copy">
+            <div class="mode-number">01 / SOLO</div>
+            <div class="mode-title">Player vs AI</div>
+            <div class="mode-detail">Choose a board size, set the bot difficulty, then play.</div>
+          </div>
+          <div class="mini-board pve" aria-hidden="true">
+            <span class="mini-cell x"></span><span class="mini-cell"></span><span class="mini-cell"></span>
+            <span class="mini-cell"></span><span class="mini-cell o"></span><span class="mini-cell"></span>
+            <span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell x"></span>
+          </div>
+          <span class="mode-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="mode-link" href="caroPVP.html">
+          <div class="mode-copy">
+            <div class="mode-number">02 / LOCAL</div>
+            <div class="mode-title">Player vs player</div>
+            <div class="mode-detail">Take turns on the same board and challenge a friend.</div>
+          </div>
+          <div class="mini-board pvp" aria-hidden="true">
+            <span class="mini-cell"></span><span class="mini-cell x"></span><span class="mini-cell"></span><span class="mini-cell"></span>
+            <span class="mini-cell o"></span><span class="mini-cell"></span><span class="mini-cell x"></span><span class="mini-cell"></span>
+            <span class="mini-cell"></span><span class="mini-cell"></span><span class="mini-cell o"></span><span class="mini-cell"></span>
+            <span class="mini-cell"></span><span class="mini-cell x"></span><span class="mini-cell"></span><span class="mini-cell"></span>
+          </div>
+          <span class="mode-arrow" aria-hidden="true">→</span>
+        </a>
+      </nav>
+    </main>
+
+    <footer><span>CARO · GAME SELECT</span><span>PLAYER X STARTS</span></footer>
+  </div>
+</body>
+</html>
