@@ -31,6 +31,8 @@ Set these environment variables on the backend before starting it:
 
 The **Forgot password?** flow sends a temporary password that expires after 30 minutes and can be used once. After signing in with it, the account can only change its password or sign out until a new password is set. Reset requests are rate-limited, and the same response is shown whether or not the email matches an account. Without SMTP configuration, reset requests return an explicit configuration error.
 
+Signed-in users can change their password from the lobby using **Change password**. This requires the current password and validates the new password before replacing the saved account credential.
+
 ## Play locally
 
 Open **Player vs player** and choose **Play locally** to pass the same device between X and O. No account or internet connection is required for a local match.

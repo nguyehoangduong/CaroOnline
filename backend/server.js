@@ -464,6 +464,32 @@ async function handleApi(request, response, url) {
     return jsonResponse(response, 200, { account: publicAccount(account), mustChangePassword: session.mustChangePassword });
   }
 
+  if (request.method === "POST" && url.pathname === "/api/password/update") {
+    if (session.mustChangePassword) {
+      fail(403, "Change your temporary password before using this account.");
+    }
+    const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+    const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+    const confirmPassword = typeof body.confirmPassword === "string" ? body.confirmPassword : "";
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      fail(400, "Password must be 8-128 characters.");
+    }
+    if (newPassword !== confirmPassword) fail(400, "Passwords do not match.");
+
+    const candidate = await deriveKey(currentPassword, account.salt, PBKDF2_ITERATIONS, 32, "sha256");
+    const expected = Buffer.from(account.passwordHash, "hex");
+    if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
+      fail(401, "Current password is incorrect.");
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    account.passwordHash = (await deriveKey(newPassword, salt, PBKDF2_ITERATIONS, 32, "sha256")).toString("hex");
+    account.salt = salt;
+    clearTemporaryPassword(account);
+    saveAccounts();
+    return jsonResponse(response, 200, { account: publicAccount(account) });
+  }
+
   if (request.method === "POST" && url.pathname === "/api/password/change") {
     if (!session.mustChangePassword) fail(403, "Password changes through this route are only available after a temporary-password sign-in.");
     const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";

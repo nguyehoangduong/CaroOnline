@@ -414,6 +414,7 @@
     .local-play-copy { color: var(--muted); font-size: 12px; line-height: 1.5; }
     .local-play-copy strong { display: block; color: var(--ink); }
     .account-bar { margin: 18px 0; padding: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .account-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
     .account-name { font-weight: 700; }
     .account-id { margin-top: 4px; color: var(--muted); font-size: 12px; }
     .account-id strong { color: var(--ink); font-size: 14px; letter-spacing: 1px; }
@@ -535,13 +536,30 @@
         <p id="password-change-message" class="auth-message" role="status" aria-live="polite"></p>
       </section>
 
+      <section id="account-password-screen" class="password-change-screen" aria-labelledby="account-password-title" hidden>
+        <div class="eyebrow">Account security</div>
+        <h1 id="account-password-title">Change password.</h1>
+        <p class="auth-copy">Enter your current password, then choose a new password.</p>
+        <form id="account-password-form" class="auth-form">
+          <label class="form-field">Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+          <label class="form-field">New password<input name="newPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+          <label class="form-field">Confirm new password<input name="confirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+          <button class="new-game" type="submit">Update password</button>
+          <button class="text-button auth-form-link" id="cancel-account-password" type="button">Back to lobby</button>
+        </form>
+        <p id="account-password-message" class="auth-message" role="status" aria-live="polite"></p>
+      </section>
+
       <section id="lobby-screen" class="lobby-screen" aria-labelledby="lobby-title" hidden>
         <div class="eyebrow">Private room</div>
         <h1 id="lobby-title">Invite a friend.</h1>
         <p class="auth-copy">Create a room and share its room code, or enter a friend's code to join their room.</p>
         <div class="account-bar">
           <div><div class="account-name" id="account-name"></div><div class="account-id">Your player ID: <strong id="account-id"></strong></div></div>
-          <button class="text-button" id="logout" type="button">Sign out</button>
+          <div class="account-actions">
+            <button class="text-button" id="open-account-password" type="button">Change password</button>
+            <button class="text-button" id="logout" type="button">Sign out</button>
+          </div>
         </div>
         <div class="lobby-actions" id="lobby-actions">
           <div><h2>Host a room</h2><button class="new-game" id="create-room" type="button">Create private room</button></div>
@@ -728,6 +746,7 @@
       document.getElementById("takeover-overlay").hidden = true;
       document.getElementById("history-panel").hidden = true;
       document.getElementById("password-change-screen").hidden = true;
+      document.getElementById("account-password-screen").hidden = true;
       authScreen.hidden = false;
       lobbyScreen.hidden = true;
       document.getElementById("auth-switch").hidden = false;
@@ -749,6 +768,7 @@
       document.getElementById("history-panel").hidden = true;
       document.getElementById("takeover-overlay").hidden = true;
       document.getElementById("password-change-screen").hidden = false;
+      document.getElementById("account-password-screen").hidden = true;
       document.getElementById("password-change-message").textContent = "";
     }
 
@@ -760,6 +780,7 @@
       updateClockDisplay();
       document.getElementById("takeover-overlay").hidden = true;
       document.getElementById("password-change-screen").hidden = true;
+      document.getElementById("account-password-screen").hidden = true;
       document.getElementById("history-panel").hidden = false;
       document.getElementById("account-name").textContent = account.email;
       document.getElementById("account-id").textContent = account.id;
@@ -1488,6 +1509,51 @@
         }
       }
       endSession("You have signed out.");
+    });
+
+    document.getElementById("open-account-password").addEventListener("click", () => {
+      lobbyScreen.hidden = true;
+      document.getElementById("history-panel").hidden = true;
+      document.getElementById("account-password-screen").hidden = false;
+      document.getElementById("account-password-message").textContent = "";
+      document.querySelector("#account-password-form input[name=\"currentPassword\"]").focus();
+    });
+
+    document.getElementById("cancel-account-password").addEventListener("click", () => {
+      document.getElementById("account-password-form").reset();
+      document.getElementById("account-password-screen").hidden = true;
+      lobbyScreen.hidden = false;
+      document.getElementById("history-panel").hidden = false;
+    });
+
+    document.getElementById("account-password-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const fields = new FormData(form);
+      const message = document.getElementById("account-password-message");
+      if (fields.get("newPassword") !== fields.get("confirmPassword")) {
+        message.textContent = "Passwords do not match.";
+        return;
+      }
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      message.textContent = "Updating password...";
+      try {
+        await requestApi("/api/password/update", "POST", {
+          currentPassword: fields.get("currentPassword"),
+          newPassword: fields.get("newPassword"),
+          confirmPassword: fields.get("confirmPassword")
+        });
+        form.reset();
+        document.getElementById("account-password-screen").hidden = true;
+        lobbyScreen.hidden = false;
+        document.getElementById("history-panel").hidden = false;
+        document.getElementById("lobby-message").textContent = "Password changed successfully.";
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        submitButton.disabled = false;
+      }
     });
 
     signupForm.addEventListener("submit", async (event) => {
