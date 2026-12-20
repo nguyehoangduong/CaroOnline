@@ -33,15 +33,11 @@ The **Forgot password?** flow sends a temporary password that expires after 30 m
 
 Signed-in users can change their password from the lobby using **Change password**. This requires the current password and validates the new password before replacing the saved account credential.
 
-Password changes reject reuse of the current password. After a temporary-password sign-in, the new password must also differ from the temporary password.
-
-Sign-in and signed-in password changes allow five incorrect password attempts within 15 minutes. After the limit is reached, password attempts are temporarily blocked and the API returns HTTP 429. Successful sign-in or password change clears the relevant failed-attempt counters.
+Password sign-in and signed-in current-password checks are limited to five failed attempts per IP address or email address within 15 minutes. Password-reset email requests separately allow three requests per IP or email address within 15 minutes.
 
 ## Play locally
 
 Open **Player vs player** and choose **Play locally** to pass the same device between X and O. No account or internet connection is required for a local match.
-
-Before a local match starts, choose an unlimited game or set a separate time limit of 1–60 minutes for each player. Each player's clock runs only while it is their turn. Reaching zero counts as a loss.
 
 ## Invite a player
 

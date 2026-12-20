@@ -22,8 +22,8 @@ const ROOM_CODE_LENGTH = 9;
 const TEMP_PASSWORD_TTL_MS = 30 * 60 * 1000;
 const PASSWORD_RESET_LIMIT = 3;
 const PASSWORD_RESET_WINDOW_MS = 15 * 60 * 1000;
-const PASSWORD_ATTEMPT_LIMIT = 5;
-const PASSWORD_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_ATTEMPT_LIMIT = 5;
+const LOGIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const DIRECTIONS = [[0, 1], [1, 0], [1, 1], [1, -1]];
 const PBKDF2_ITERATIONS = 310000;
 const deriveKey = promisify(crypto.pbkdf2);
@@ -76,7 +76,7 @@ const rooms = new Map();
 const roomByPlayer = new Map();
 const passwordResetRequests = new Map();
 const passwordResetInProgress = new Set();
-const passwordAttempts = new Map();
+const loginAttempts = new Map();
 
 function jsonResponse(response, status, payload) {
   response.writeHead(status, {
@@ -128,23 +128,36 @@ function consumePasswordResetLimit(key, now = Date.now()) {
   return true;
 }
 
-function passwordAttemptLocked(key, now = Date.now()) {
-  const recentAttempts = (passwordAttempts.get(key) || [])
-    .filter((timestamp) => now - timestamp < PASSWORD_ATTEMPT_WINDOW_MS);
-  passwordAttempts.set(key, recentAttempts);
-  return recentAttempts.length >= PASSWORD_ATTEMPT_LIMIT;
+function clientIp(request) {
+  return request.socket.remoteAddress || "unknown";
 }
 
-function recordPasswordAttempt(key, now = Date.now()) {
-  const recentAttempts = (passwordAttempts.get(key) || [])
-    .filter((timestamp) => now - timestamp < PASSWORD_ATTEMPT_WINDOW_MS);
-  recentAttempts.push(now);
-  passwordAttempts.set(key, recentAttempts);
-  return recentAttempts.length >= PASSWORD_ATTEMPT_LIMIT;
+function recentLoginAttempts(key, now = Date.now()) {
+  const attempts = (loginAttempts.get(key) || [])
+    .filter((timestamp) => now - timestamp < LOGIN_ATTEMPT_WINDOW_MS);
+  if (attempts.length) loginAttempts.set(key, attempts);
+  else loginAttempts.delete(key);
+  return attempts;
 }
 
-function clearPasswordAttempts(key) {
-  passwordAttempts.delete(key);
+function loginIsLimited(request, email) {
+  const ipKey = `ip:${clientIp(request)}`;
+  const emailKey = `email:${email}`;
+  return recentLoginAttempts(ipKey).length >= LOGIN_ATTEMPT_LIMIT
+    || recentLoginAttempts(emailKey).length >= LOGIN_ATTEMPT_LIMIT;
+}
+
+function recordLoginFailure(request, email) {
+  const now = Date.now();
+  for (const key of [`ip:${clientIp(request)}`, `email:${email}`]) {
+    const attempts = recentLoginAttempts(key, now);
+    attempts.push(now);
+    loginAttempts.set(key, attempts);
+  }
+}
+
+function clearLoginAttempts(request, email) {
+  loginAttempts.delete(`email:${email}`);
 }
 
 function clearTemporaryPassword(account) {
@@ -216,7 +229,7 @@ function createRoomCode() {
   return code;
 }
 
-function createSession(account, mustChangePassword = false, temporaryPasswordSalt = null, temporaryPasswordHash = null) {
+function createSession(account, mustChangePassword = false) {
   const token = crypto.randomBytes(32).toString("base64url");
   const previousToken = sessionsByUser.get(account.id);
   const previousSession = previousToken ? sessions.get(previousToken) : null;
@@ -231,13 +244,7 @@ function createSession(account, mustChangePassword = false, temporaryPasswordSal
       room.turnStartedAt = null;
     }
   }
-  sessions.set(token, {
-    userId: account.id,
-    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
-    mustChangePassword,
-    temporaryPasswordSalt,
-    temporaryPasswordHash
-  });
+  sessions.set(token, { userId: account.id, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000, mustChangePassword });
   sessionsByUser.set(account.id, token);
   return token;
 }
@@ -420,15 +427,12 @@ async function handleApi(request, response, url) {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (!validEmail(email)) fail(400, "Enter a valid email address.");
-    const ipKey = `login-ip:${request.socket.remoteAddress || "unknown"}`;
-    const emailKey = `login-email:${email}`;
-    if (passwordAttemptLocked(ipKey) || passwordAttemptLocked(emailKey)) {
-      fail(429, "Too many password attempts. Try again in 15 minutes.");
+    if (loginIsLimited(request, email)) {
+      fail(429, "Too many password attempts. Try again later.");
     }
     const account = accountsByEmail.get(email);
     if (!account) {
-      recordPasswordAttempt(ipKey);
-      recordPasswordAttempt(emailKey);
+      recordLoginFailure(request, email);
       fail(401, "Player ID or password is incorrect.");
     }
     const candidate = await deriveKey(password, account.salt, PBKDF2_ITERATIONS, 32, "sha256");
@@ -442,21 +446,15 @@ async function handleApi(request, response, url) {
         && crypto.timingSafeEqual(temporaryCandidate, temporaryExpected);
     }
     if (!regularPasswordMatches && !temporaryPasswordMatches) {
-      recordPasswordAttempt(ipKey);
-      recordPasswordAttempt(emailKey);
+      recordLoginFailure(request, email);
       fail(401, "Player ID or password is incorrect.");
     }
-    let temporaryPasswordSalt = null;
-    let temporaryPasswordHash = null;
+    clearLoginAttempts(request, email);
     if (temporaryPasswordMatches) {
-      temporaryPasswordSalt = account.tempPasswordSalt;
-      temporaryPasswordHash = account.tempPasswordHash;
       clearTemporaryPassword(account);
       saveAccounts();
     }
-    clearPasswordAttempts(ipKey);
-    clearPasswordAttempts(emailKey);
-    const token = createSession(account, temporaryPasswordMatches, temporaryPasswordSalt, temporaryPasswordHash);
+    const token = createSession(account, temporaryPasswordMatches);
     return jsonResponse(response, 200, {
       token,
       account: publicAccount(account),
@@ -518,26 +516,19 @@ async function handleApi(request, response, url) {
     const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
     const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
     const confirmPassword = typeof body.confirmPassword === "string" ? body.confirmPassword : "";
-    const ipKey = `update-ip:${request.socket.remoteAddress || "unknown"}`;
-    const accountKey = `update-account:${account.id}`;
-    if (passwordAttemptLocked(ipKey) || passwordAttemptLocked(accountKey)) {
-      fail(429, "Too many password attempts. Try again in 15 minutes.");
-    }
     if (newPassword.length < 8 || newPassword.length > 128) {
       fail(400, "Password must be 8-128 characters.");
     }
     if (newPassword !== confirmPassword) fail(400, "Passwords do not match.");
+    if (loginIsLimited(request, account.email)) {
+      fail(429, "Too many password attempts. Try again later.");
+    }
 
     const candidate = await deriveKey(currentPassword, account.salt, PBKDF2_ITERATIONS, 32, "sha256");
     const expected = Buffer.from(account.passwordHash, "hex");
     if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
-      recordPasswordAttempt(ipKey);
-      recordPasswordAttempt(accountKey);
+      recordLoginFailure(request, account.email);
       fail(401, "Current password is incorrect.");
-    }
-    const sameAsOld = await deriveKey(newPassword, account.salt, PBKDF2_ITERATIONS, 32, "sha256");
-    if (sameAsOld.length === expected.length && crypto.timingSafeEqual(sameAsOld, expected)) {
-      fail(400, "New password must be different from the current password.");
     }
 
     const salt = crypto.randomBytes(16).toString("hex");
@@ -545,8 +536,7 @@ async function handleApi(request, response, url) {
     account.salt = salt;
     clearTemporaryPassword(account);
     saveAccounts();
-    clearPasswordAttempts(ipKey);
-    clearPasswordAttempts(accountKey);
+    clearLoginAttempts(request, account.email);
     return jsonResponse(response, 200, { account: publicAccount(account) });
   }
 
@@ -556,14 +546,6 @@ async function handleApi(request, response, url) {
     const confirmPassword = typeof body.confirmPassword === "string" ? body.confirmPassword : "";
     if (newPassword.length < 8 || newPassword.length > 128) fail(400, "Password must be 8-128 characters.");
     if (newPassword !== confirmPassword) fail(400, "Passwords do not match.");
-    if (session.temporaryPasswordSalt && session.temporaryPasswordHash) {
-      const sameAsTemporary = await deriveKey(newPassword, session.temporaryPasswordSalt, PBKDF2_ITERATIONS, 32, "sha256");
-      const temporaryExpected = Buffer.from(session.temporaryPasswordHash, "hex");
-      if (sameAsTemporary.length === temporaryExpected.length
-        && crypto.timingSafeEqual(sameAsTemporary, temporaryExpected)) {
-        fail(400, "New password must be different from the temporary password.");
-      }
-    }
     const salt = crypto.randomBytes(16).toString("hex");
     account.passwordHash = (await deriveKey(newPassword, salt, PBKDF2_ITERATIONS, 32, "sha256")).toString("hex");
     account.salt = salt;
