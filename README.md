@@ -41,6 +41,8 @@ Sign-in and signed-in password changes allow five incorrect password attempts wi
 
 Open **Player vs player** and choose **Play locally** to pass the same device between X and O. No account or internet connection is required for a local match.
 
+Before a local match starts, choose an unlimited game or set a separate time limit of 1–60 minutes for each player. Each player's clock runs only while it is their turn. Reaching zero counts as a loss.
+
 ## Invite a player
 
 1. Create an account with your email address and enter your password twice. The game assigns a unique nine-digit player ID for your account.

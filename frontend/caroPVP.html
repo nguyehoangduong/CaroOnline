@@ -404,6 +404,10 @@
     .auth-tab[aria-pressed="true"] { color: white; background: var(--ink); }
     .auth-form { width: min(420px, 100%); display: grid; gap: 12px; }
     .auth-form-link { justify-self: start; }
+    .local-time-options { display: grid; gap: 8px; }
+    .local-time-option { min-height: 48px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, .45); font-size: 13px; }
+    .local-time-option input { width: auto; min-height: 0; }
+    .local-time-input { width: 70px !important; min-height: 38px !important; padding: 0 8px !important; }
     .password-change-screen { width: min(560px, 100%); grid-column: 1 / -1; justify-self: center; }
     .password-change-screen h1 { margin: 10px 0; font-size: 38px; }
     .form-field { display: grid; gap: 5px; color: var(--ink); font-size: 12px; font-weight: 700; }
@@ -550,6 +554,25 @@
         <p id="account-password-message" class="auth-message" role="status" aria-live="polite"></p>
       </section>
 
+      <section id="local-time-screen" class="password-change-screen" aria-labelledby="local-time-title" hidden>
+        <div class="eyebrow">Same-device match</div>
+        <h1 id="local-time-title">Set up the match.</h1>
+        <p class="auth-copy">Choose whether Player X and Player O each get a separate countdown.</p>
+        <form id="local-time-form" class="auth-form">
+          <div class="local-time-options" role="radiogroup" aria-label="Local match time limit">
+            <label class="local-time-option"><input type="radio" name="timeMode" value="unlimited" checked> No time limit</label>
+            <label class="local-time-option">
+              <input type="radio" name="timeMode" value="timed">
+              Time limit
+              <input id="local-time-minutes" class="local-time-input" name="minutes" type="number" min="1" max="60" value="30" disabled aria-label="Minutes per player">
+              <span>minutes per player</span>
+            </label>
+          </div>
+          <button class="new-game" type="submit">Start local game</button>
+          <button class="text-button auth-form-link" id="cancel-local-time" type="button">Back</button>
+        </form>
+      </section>
+
       <section id="lobby-screen" class="lobby-screen" aria-labelledby="lobby-title" hidden>
         <div class="eyebrow">Private room</div>
         <h1 id="lobby-title">Invite a friend.</h1>
@@ -587,7 +610,7 @@
         <div>
           <div class="eyebrow">100 × 100 · Two players</div>
           <h1 id="game-title">Five on the line.</h1>
-          <p class="subtitle">A win needs five consecutive stones. Each player has 30 minutes on their clock.</p>
+          <p class="subtitle">A win needs five consecutive stones. Local matches can run with no clock or with a 1–60 minute clock per player.</p>
         </div>
 
         <div class="turn-panel" role="status" aria-live="polite">
@@ -715,6 +738,9 @@
     let sessionCheckInProgress = false;
     let movePending = false;
     let lastHistoryLoadedMatchId = null;
+    let localTimeLimitMs = null;
+    let localClockRemainingMs = { X: null, O: null };
+    let localSetupReturn = "auth";
 
     function boardIndex(row, col) {
       return row * SIZE + col;
@@ -747,6 +773,7 @@
       document.getElementById("history-panel").hidden = true;
       document.getElementById("password-change-screen").hidden = true;
       document.getElementById("account-password-screen").hidden = true;
+      document.getElementById("local-time-screen").hidden = true;
       authScreen.hidden = false;
       lobbyScreen.hidden = true;
       document.getElementById("auth-switch").hidden = false;
@@ -769,6 +796,7 @@
       document.getElementById("takeover-overlay").hidden = true;
       document.getElementById("password-change-screen").hidden = false;
       document.getElementById("account-password-screen").hidden = true;
+      document.getElementById("local-time-screen").hidden = true;
       document.getElementById("password-change-message").textContent = "";
     }
 
@@ -781,6 +809,7 @@
       document.getElementById("takeover-overlay").hidden = true;
       document.getElementById("password-change-screen").hidden = true;
       document.getElementById("account-password-screen").hidden = true;
+      document.getElementById("local-time-screen").hidden = true;
       document.getElementById("history-panel").hidden = false;
       document.getElementById("account-name").textContent = account.email;
       document.getElementById("account-id").textContent = account.id;
@@ -923,6 +952,26 @@
     }
 
     function updateClockDisplay() {
+      if (localMode) {
+        const elapsed = localTimeLimitMs ? Date.now() - clockSyncAt : 0;
+        const runningMark = localTimeLimitMs && !gameOver
+          ? (currentPlayer === PLAYER_X ? "X" : "O")
+          : null;
+        for (const mark of ["X", "O"]) {
+          const clock = document.getElementById(mark === "X" ? "x-clock" : "o-clock");
+          const remaining = localClockRemainingMs[mark];
+          if (Number.isFinite(remaining)) {
+            const displayed = runningMark === mark ? remaining - elapsed : remaining;
+            clock.textContent = formatClock(displayed);
+            clock.classList.toggle("running", runningMark === mark);
+            if (displayed <= 0 && !gameOver) finishLocalTimeout(mark);
+          } else {
+            clock.textContent = "No clock";
+            clock.classList.remove("running");
+          }
+        }
+        return;
+      }
       const room = activeRoom;
       const isRunning = room?.status === "playing" && !room.takeoverPending;
       const elapsed = isRunning ? Date.now() - clockSyncAt : 0;
@@ -1152,6 +1201,41 @@
     }
 
     function startLocalGame() {
+      localSetupReturn = sessionToken && currentAccount ? "lobby" : "auth";
+      authScreen.hidden = true;
+      lobbyScreen.hidden = true;
+      document.getElementById("password-change-screen").hidden = true;
+      document.getElementById("account-password-screen").hidden = true;
+      document.getElementById("local-time-screen").hidden = false;
+      document.getElementById("local-time-minutes").disabled = true;
+      document.querySelector("#local-time-form input[value=\"unlimited\"]").checked = true;
+      document.querySelector("#local-time-form input[value=\"unlimited\"]").focus();
+    }
+
+    function finishLocalTimeout(mark) {
+      if (gameOver) return;
+      gameOver = true;
+      winningCells.clear();
+      const winner = mark === "X" ? PLAYER_O : PLAYER_X;
+      scores[winner] += 1;
+      updateStatus(`Player ${winner === PLAYER_X ? "X" : "O"} wins on time!`, `Player ${mark}'s clock reached zero.`, true);
+      drawBoard();
+    }
+
+    function settleLocalClock() {
+      if (!localTimeLimitMs || gameOver) return true;
+      const mark = currentPlayer === PLAYER_X ? "X" : "O";
+      const elapsed = Date.now() - clockSyncAt;
+      localClockRemainingMs[mark] = Math.max(0, localClockRemainingMs[mark] - elapsed);
+      clockSyncAt = Date.now();
+      if (localClockRemainingMs[mark] <= 0) {
+        finishLocalTimeout(mark);
+        return false;
+      }
+      return true;
+    }
+
+    function beginLocalMatch() {
       if (activeRoom && sessionToken) requestApi("/api/room/leave", "POST", {}).catch(() => {});
       if (roomPollTimer) clearInterval(roomPollTimer);
       roomPollTimer = null;
@@ -1174,6 +1258,13 @@
       document.getElementById("switch-prompt").hidden = true;
       document.getElementById("switch-response").hidden = true;
       document.getElementById("history-panel").hidden = true;
+      document.getElementById("local-time-screen").hidden = true;
+      clockSyncAt = Date.now();
+      localClockRemainingMs = localTimeLimitMs
+        ? { X: localTimeLimitMs, O: localTimeLimitMs }
+        : { X: null, O: null };
+      if (clockDisplayTimer) clearInterval(clockDisplayTimer);
+      clockDisplayTimer = setInterval(updateClockDisplay, 250);
       updateClockDisplay();
       authScreen.hidden = true;
       lobbyScreen.hidden = true;
@@ -1192,6 +1283,10 @@
       moveTotal = 0;
       gameOver = false;
       lastMove = -1;
+      clockSyncAt = Date.now();
+      localClockRemainingMs = localTimeLimitMs
+        ? { X: localTimeLimitMs, O: localTimeLimitMs }
+        : { X: null, O: null };
       coordinateReadout.textContent = "Row 50 · Column 50";
       updateStatus("Player X to move", "Pass the device after each move.");
       drawBoard();
@@ -1200,6 +1295,7 @@
 
     function playLocalAt(row, col) {
       if (gameOver || row < 0 || row >= SIZE || col < 0 || col >= SIZE) return;
+      if (!settleLocalClock()) return;
       const index = boardIndex(row, col);
       if (board[index] !== EMPTY) {
         updateStatus("Intersection occupied", `Row ${row + 1} · Column ${col + 1} is already taken.`);
@@ -1225,6 +1321,7 @@
         updateStatus("Draw", "The board is full.", true);
       } else {
         currentPlayer = currentPlayer === PLAYER_X ? PLAYER_O : PLAYER_X;
+        clockSyncAt = Date.now();
         updateStatus(`Player ${currentPlayer === PLAYER_X ? "X" : "O"} to move`, "Pass the device after each move.");
       }
       drawBoard();
@@ -1339,6 +1436,38 @@
     document.getElementById("play-locally").addEventListener("click", startLocalGame);
     document.getElementById("play-locally-lobby").addEventListener("click", startLocalGame);
 
+    document.querySelectorAll("#local-time-form input[name=\"timeMode\"]").forEach((radio) => {
+      radio.addEventListener("change", () => {
+        document.getElementById("local-time-minutes").disabled = radio.value !== "timed" || !radio.checked;
+      });
+    });
+
+    document.getElementById("local-time-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget);
+      if (fields.get("timeMode") === "timed") {
+        const minutes = Number(fields.get("minutes"));
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60) {
+          document.getElementById("local-time-title").textContent = "Choose 1–60 minutes.";
+          return;
+        }
+        localTimeLimitMs = minutes * 60 * 1000;
+      } else {
+        localTimeLimitMs = null;
+      }
+      beginLocalMatch();
+    });
+
+    document.getElementById("cancel-local-time").addEventListener("click", () => {
+      document.getElementById("local-time-screen").hidden = true;
+      document.getElementById("local-time-title").textContent = "Set up the match.";
+      if (localSetupReturn === "lobby" && currentAccount) {
+        showLobby(currentAccount);
+      } else {
+        showAuth();
+      }
+    });
+
     document.getElementById("offer-switch").addEventListener("click", async () => {
       try {
         const result = await requestApi("/api/room/switch-offer", "POST", {});
@@ -1396,6 +1525,10 @@
     document.getElementById("reset-score").addEventListener("click", async () => {
       if (localMode) {
         localMode = false;
+        if (clockDisplayTimer) clearInterval(clockDisplayTimer);
+        clockDisplayTimer = null;
+        localTimeLimitMs = null;
+        localClockRemainingMs = { X: null, O: null };
         showAuth("Local game ended.");
         return;
       }
