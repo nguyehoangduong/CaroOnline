@@ -433,7 +433,7 @@ async function handleApi(request, response, url) {
     const account = accountsByEmail.get(email);
     if (!account) {
       recordLoginFailure(request, email);
-      fail(401, "Player ID or password is incorrect.");
+      fail(401, "Email or password is incorrect.");
     }
     const candidate = await deriveKey(password, account.salt, PBKDF2_ITERATIONS, 32, "sha256");
     const expected = Buffer.from(account.passwordHash, "hex");
@@ -447,7 +447,7 @@ async function handleApi(request, response, url) {
     }
     if (!regularPasswordMatches && !temporaryPasswordMatches) {
       recordLoginFailure(request, email);
-      fail(401, "Player ID or password is incorrect.");
+      fail(401, "Email or password is incorrect.");
     }
     clearLoginAttempts(request, email);
     if (temporaryPasswordMatches) {
