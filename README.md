@@ -33,6 +33,8 @@ The **Forgot password?** flow sends a temporary password that expires after 30 m
 
 Signed-in users can change their password from the lobby using **Change password**. This requires the current password and validates the new password before replacing the saved account credential.
 
+Sign-in and signed-in password changes allow five incorrect password attempts within 15 minutes. After the limit is reached, password attempts are temporarily blocked and the API returns HTTP 429. Successful sign-in or password change clears the relevant failed-attempt counters.
+
 ## Play locally
 
 Open **Player vs player** and choose **Play locally** to pass the same device between X and O. No account or internet connection is required for a local match.

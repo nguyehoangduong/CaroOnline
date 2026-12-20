@@ -1468,7 +1468,9 @@
         }
         loginForm.reset();
       } catch (error) {
-        authMessage.textContent = error.message;
+        authMessage.textContent = error.status === 429
+          ? "Too many password attempts. Please try again in 15 minutes."
+          : error.message;
       }
     });
 
@@ -1493,7 +1495,9 @@
         showLobby(result.account, "Password changed. You can now use your account.");
         startRoomPolling();
       } catch (error) {
-        message.textContent = error.message;
+        message.textContent = error.status === 429
+          ? "Too many password attempts. Please try again in 15 minutes."
+          : error.message;
       } finally {
         submitButton.disabled = false;
       }
