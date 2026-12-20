@@ -216,7 +216,7 @@ function createRoomCode() {
   return code;
 }
 
-function createSession(account, mustChangePassword = false) {
+function createSession(account, mustChangePassword = false, temporaryPasswordSalt = null, temporaryPasswordHash = null) {
   const token = crypto.randomBytes(32).toString("base64url");
   const previousToken = sessionsByUser.get(account.id);
   const previousSession = previousToken ? sessions.get(previousToken) : null;
@@ -231,7 +231,13 @@ function createSession(account, mustChangePassword = false) {
       room.turnStartedAt = null;
     }
   }
-  sessions.set(token, { userId: account.id, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000, mustChangePassword });
+  sessions.set(token, {
+    userId: account.id,
+    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    mustChangePassword,
+    temporaryPasswordSalt,
+    temporaryPasswordHash
+  });
   sessionsByUser.set(account.id, token);
   return token;
 }
@@ -440,13 +446,17 @@ async function handleApi(request, response, url) {
       recordPasswordAttempt(emailKey);
       fail(401, "Player ID or password is incorrect.");
     }
+    let temporaryPasswordSalt = null;
+    let temporaryPasswordHash = null;
     if (temporaryPasswordMatches) {
+      temporaryPasswordSalt = account.tempPasswordSalt;
+      temporaryPasswordHash = account.tempPasswordHash;
       clearTemporaryPassword(account);
       saveAccounts();
     }
     clearPasswordAttempts(ipKey);
     clearPasswordAttempts(emailKey);
-    const token = createSession(account, temporaryPasswordMatches);
+    const token = createSession(account, temporaryPasswordMatches, temporaryPasswordSalt, temporaryPasswordHash);
     return jsonResponse(response, 200, {
       token,
       account: publicAccount(account),
@@ -525,6 +535,10 @@ async function handleApi(request, response, url) {
       recordPasswordAttempt(accountKey);
       fail(401, "Current password is incorrect.");
     }
+    const sameAsOld = await deriveKey(newPassword, account.salt, PBKDF2_ITERATIONS, 32, "sha256");
+    if (sameAsOld.length === expected.length && crypto.timingSafeEqual(sameAsOld, expected)) {
+      fail(400, "New password must be different from the current password.");
+    }
 
     const salt = crypto.randomBytes(16).toString("hex");
     account.passwordHash = (await deriveKey(newPassword, salt, PBKDF2_ITERATIONS, 32, "sha256")).toString("hex");
@@ -542,6 +556,14 @@ async function handleApi(request, response, url) {
     const confirmPassword = typeof body.confirmPassword === "string" ? body.confirmPassword : "";
     if (newPassword.length < 8 || newPassword.length > 128) fail(400, "Password must be 8-128 characters.");
     if (newPassword !== confirmPassword) fail(400, "Passwords do not match.");
+    if (session.temporaryPasswordSalt && session.temporaryPasswordHash) {
+      const sameAsTemporary = await deriveKey(newPassword, session.temporaryPasswordSalt, PBKDF2_ITERATIONS, 32, "sha256");
+      const temporaryExpected = Buffer.from(session.temporaryPasswordHash, "hex");
+      if (sameAsTemporary.length === temporaryExpected.length
+        && crypto.timingSafeEqual(sameAsTemporary, temporaryExpected)) {
+        fail(400, "New password must be different from the temporary password.");
+      }
+    }
     const salt = crypto.randomBytes(16).toString("hex");
     account.passwordHash = (await deriveKey(newPassword, salt, PBKDF2_ITERATIONS, 32, "sha256")).toString("hex");
     account.salt = salt;
